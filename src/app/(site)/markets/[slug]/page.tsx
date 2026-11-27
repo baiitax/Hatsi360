@@ -18,11 +18,27 @@ interface Params {
   params: Promise<{ slug: string }>;
 }
 
+/**
+ * The market register is reference data — eleven rows that change when a market
+ * opens, not between requests — so the known slugs are pre-rendered. That also
+ * makes an unknown slug a real `404`: a route rendered per request has already
+ * sent its 200 headers by the time `notFound()` runs, which turns a broken link
+ * into an indexable empty page.
+ */
+export const revalidate = 300;
+export const dynamicParams = false;
+
+export async function generateStaticParams() {
+  const source = await getDataSource();
+  const markets = await source.listMarkets();
+  return markets.map((market) => ({ slug: market.slug }));
+}
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const source = await getDataSource();
   const market = await source.getMarketBySlug(slug);
-  if (!market) return { title: 'Market not found' };
+  if (!market) notFound();
 
   return {
     title: `${market.name} Agricultural Market Prices | Hatsi360 Markets`,

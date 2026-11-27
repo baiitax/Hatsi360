@@ -12,26 +12,14 @@ import { MarketOverviewCard } from '@/components/market/MarketOverview';
 import { PriceMovementIndicator } from '@/components/market/PriceDisplay';
 import { VerificationBadge } from '@/components/ui/data-display';
 import { EmptyStatePanel, PanelSkeleton } from '@/components/feedback/TerminalFeedback';
+import { BreadcrumbJsonLd, DatasetJsonLd } from '@/components/marketing/StructuredData';
 import { IconArrowRight, IconCharts, IconTable } from '@/components/ui/icons';
 import { IntelligenceOverviewPanel, FundamentalSignalsPanel } from '@/components/intelligence/IntelligencePanels';
-import { IntelligenceBadge } from '@/components/intelligence/IntelligenceIndicators';
 import { formatMoney } from '@/lib/money';
-import type { Commodity, PriceObservation } from '@/types/domain';
+import type { PriceObservation } from '@/types/domain';
 
 export const dynamic = 'force-dynamic';
 
-/**
- * The commodity profile.
- *
- * The register view of one commodity: what it is, which series it is quoted in,
- * which markets report it, and how current the record is. It is deliberately
- * *not* the deep price view — that is `/prices/<slug>`, which carries the
- * history, the chart and the full observation list. Splitting the two keeps the
- * profile answerable in one screen and leaves the analysis where it belongs.
- *
- * Everything on this page is derived from published observations. There is no
- * hand-written summary, no forecast and no estimated figure.
- */
 export async function generateMetadata({
   params,
 }: {
@@ -40,7 +28,11 @@ export async function generateMetadata({
   const { slug } = await params;
   const source = await getDataSource();
   const commodity = await source.getCommodityBySlug(slug);
-  if (!commodity) return { title: 'Commodity not found' };
+  // This route renders per request because it reads `searchParams`, and a
+  // streamed response has already sent its headers, so `notFound()` cannot
+  // turn the status into 404. The body still renders the not-found UI; the
+  // metadata makes sure a crawler does not index the miss.
+  if (!commodity) return { title: 'Commodity not found', robots: { index: false, follow: true } };
 
   return {
     title: `${commodity.name} Prices & Market Intelligence | Hatsi360 Markets`,
@@ -124,6 +116,28 @@ export default async function CommodityProfilePage({
 
   const latest = [...observations].sort((a, b) => b.collectedAt.localeCompare(a.collectedAt))[0];
 
+  // Sibling records for the cross-links at the foot of the page: the other
+  // commodities in the same category, then the best-covered commodities
+  // overall, so a reader who lands on a series with no observations is never
+  // at a dead end.
+  const [allCommodities, categories] = await Promise.all([
+    source.listCommodities(),
+    source.listCategories(),
+  ]);
+
+  const category = categories.find((entry) => entry.slug === commodity.categorySlug) ?? null;
+
+  const siblings = allCommodities
+    .filter((entry) => entry.id !== commodity.id && entry.categorySlug === commodity.categorySlug)
+    .sort((a, b) => (b.observationCount ?? 0) - (a.observationCount ?? 0));
+
+  const related = [
+    ...siblings,
+    ...allCommodities
+      .filter((entry) => entry.id !== commodity.id && entry.categorySlug !== commodity.categorySlug)
+      .sort((a, b) => (b.observationCount ?? 0) - (a.observationCount ?? 0)),
+  ].slice(0, 6);
+
   return (
     <PageContainer>
       <PageHeader
@@ -147,6 +161,30 @@ export default async function CommodityProfilePage({
           </>
         }
       />
+
+      <BreadcrumbJsonLd
+        items={[
+          { name: 'Home', url: '/' },
+          { name: 'Commodities', url: '/commodities' },
+          { name: commodity.name },
+        ]}
+      />
+      {observations.length > 0 ? (
+        <DatasetJsonLd
+          name={`${commodity.name} price observations`}
+          description={
+            commodity.description ??
+            `Published ${commodity.name} prices with market, unit, grade and collection time for each observation.`
+          }
+          url={`/commodities/${commodity.slug}`}
+          keywords={[commodity.name, ...(commodity.synonyms ?? []), 'Nigeria', 'agricultural prices']}
+          temporalCoverage={
+            observations.length > 0
+              ? `${newestCollectedAt(observations)?.slice(0, 10)}/${latest?.collectedAt.slice(0, 10)}`
+              : undefined
+          }
+        />
+      ) : null}
 
       {/* ------------------------------------------------------- the record -- */}
       {observations.length === 0 ? (
@@ -367,6 +405,151 @@ export default async function CommodityProfilePage({
           <p className="text-[0.8125rem] leading-relaxed text-terminal-text-secondary">
             {commodity.synonyms.join(' · ')}
           </p>
+        </section>
+      ) : null}
+
+      {/* -------------------------------------------------- record detail -- */}
+      <section aria-label="Record detail">
+        <SectionHeader title="Record detail" action={{ href: '/methodology', label: 'The methodology' }} />
+        <div className="terminal-panel p-4">
+          <dl className="grid gap-x-6 gap-y-3 text-[0.8125rem] sm:grid-cols-2 xl:grid-cols-3">
+            <div>
+              <dt className="figure-label">Catalogue category</dt>
+              <dd className="mt-0.5 text-terminal-text">
+                {category ? (
+                  <Link href="/commodities" className="hover:text-harvest-300">
+                    {category.name}
+                  </Link>
+                ) : (
+                  (commodity.categoryName ?? 'Not classified')
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt className="figure-label">Markets that have reported it</dt>
+              <dd className="mt-0.5 num text-terminal-text">
+                {commodity.marketCount ?? 0}
+                <span className="ml-1 font-normal text-terminal-text-muted">
+                  {`market${(commodity.marketCount ?? 0) === 1 ? '' : 's'} with a published price`}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt className="figure-label">Observations published</dt>
+              <dd className="mt-0.5 num text-terminal-text">{observations.length}</dd>
+            </div>
+            <div>
+              <dt className="figure-label">Latest collection</dt>
+              <dd className="mt-0.5 text-terminal-text">
+                {latest ? new Date(latest.collectedAt).toLocaleDateString('en-NG') : 'None published'}
+              </dd>
+            </div>
+            <div>
+              <dt className="figure-label">Freshness window</dt>
+              <dd className="mt-0.5 text-terminal-text">
+                {`${commodity.freshnessWindowHours ?? 72} hours`}
+                <span className="ml-1 text-terminal-text-muted">(catalogue default)</span>
+              </dd>
+            </div>
+            <div>
+              <dt className="figure-label">Aliases recorded</dt>
+              <dd className="mt-0.5 text-terminal-text">
+                {commodity.synonyms && commodity.synonyms.length > 0
+                  ? `${commodity.synonyms.length}`
+                  : 'None'}
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-3 border-t border-terminal-border pt-3 text-[0.6875rem] leading-relaxed text-terminal-text-muted">
+            Every figure above is counted from published observations. A zero means no
+            qualifying observation exists — it does not mean the commodity is untraded, it
+            means we have not collected and verified a price for it yet.
+          </p>
+        </div>
+      </section>
+
+      {/* ----------------------------------------------------- next steps -- */}
+      <section aria-label="Work with this commodity">
+        <SectionHeader title="Work with this commodity" />
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            {
+              href: `/prices/${commodity.slug}`,
+              label: 'Full price history',
+              detail: 'Every published observation, with market, unit and grade.',
+            },
+            {
+              href: `/charts?commodity=${commodity.slug}`,
+              label: 'Chart the series',
+              detail: 'Plot the record and compare it against another commodity.',
+            },
+            {
+              href: `/compare?commodity=${commodity.slug}`,
+              label: 'Compare markets',
+              detail: 'See the same commodity across every market that reports it.',
+            },
+            {
+              href: '/trade/alerts',
+              label: 'Set a price alert',
+              detail: 'Be told when a new observation crosses a level you choose.',
+            },
+          ].map((action) => (
+            <Link key={action.href} href={action.href} className="terminal-panel group p-4 transition hover:border-harvest-500/50">
+              <p className="flex items-center gap-1.5 text-[0.8125rem] font-semibold text-terminal-text">
+                {action.label}
+                <IconArrowRight
+                  className="size-3 text-terminal-text-muted transition group-hover:translate-x-0.5 group-hover:text-harvest-300"
+                  aria-hidden="true"
+                />
+              </p>
+              <p className="mt-1 text-[0.6875rem] leading-relaxed text-terminal-text-muted">
+                {action.detail}
+              </p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------ neighbouring -- */}
+      {related.length > 0 ? (
+        <section aria-label="Related commodities">
+          <SectionHeader
+            title={category ? `More in ${category.name}` : 'Related commodities'}
+            count={related.length}
+            action={{ href: '/commodities', label: 'The full catalogue' }}
+          />
+          <div className="terminal-panel overflow-x-auto">
+            <table className="terminal-table">
+              <caption className="sr-only">
+                Other commodities in the catalogue, with the number of markets that have
+                published a price for each.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Commodity</th>
+                  <th scope="col">Category</th>
+                  <th scope="col" className="text-right">Markets</th>
+                  <th scope="col" className="text-right">Observations</th>
+                </tr>
+              </thead>
+              <tbody>
+                {related.map((entry) => (
+                  <tr key={entry.id}>
+                    <th scope="row" className="font-medium">
+                      <Link href={`/commodities/${entry.slug}`} className="text-terminal-text hover:text-harvest-300">
+                        {entry.name}
+                      </Link>
+                    </th>
+                    <td className="text-terminal-text-secondary">{entry.categoryName ?? '—'}</td>
+                    <td className="num text-right">{entry.marketCount ?? 0}</td>
+                    <td className="num text-right text-terminal-text-secondary">
+                      {entry.observationCount ?? 0}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </section>
       ) : null}
 

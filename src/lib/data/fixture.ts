@@ -184,6 +184,10 @@ function decorateCommodities(): Commodity[] {
       marketCount: new Set(mine.map((o) => o.marketId)).size,
       latestObservationAt: latest,
       observationCount: mine.length,
+      // The schema default is 72 hours and the Supabase mapper already falls
+      // back to it; the fixture must return the same shape or the two backends
+      // disagree about a number the interface renders.
+      freshnessWindowHours: c.freshnessWindowHours ?? 72,
     };
   });
 }

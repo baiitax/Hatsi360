@@ -5,7 +5,7 @@ import { BRAND } from '@/lib/brand';
 import { Breadcrumbs } from '@/components/ui';
 import { getInsight, insights } from '@/lib/content/insights';
 import { formatDate } from '@/lib/money';
-import { BreadcrumbJsonLd } from '@/components/marketing/StructuredData';
+import { ArticleJsonLd, BreadcrumbJsonLd } from '@/components/marketing/StructuredData';
 import { getInsightImage } from '@/lib/images/registry';
 import { HatsiImage } from '@/components/media/HatsiImage';
 
@@ -20,7 +20,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const article = getInsight(slug);
-  if (!article) return { title: 'Insight not found' };
+  if (!article) notFound();
 
   return {
     title: `${article.title} | Hatsi360 Markets`,
@@ -66,6 +66,15 @@ export default async function InsightDetailPage({ params }: Params) {
       <div className="container-page">
         <BreadcrumbJsonLd
           items={[{ name: 'Insights', url: '/insights' }, { name: article.title }]}
+        />
+        <ArticleJsonLd
+          headline={article.title}
+          description={article.excerpt}
+          url={`/insights/${article.slug}`}
+          datePublished={article.publishedAt}
+          author={article.author}
+          section={article.category}
+          image={getInsightImage(article.slug)?.src}
         />
         <Breadcrumbs items={[{ href: '/insights', label: 'Insights' }, { label: article.title }]} />
 

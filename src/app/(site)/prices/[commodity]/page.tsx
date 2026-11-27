@@ -4,6 +4,7 @@ import { BRAND } from '@/lib/brand';
 import { CommodityPriceView, PRICE_RANGES } from '@/components/data/CommodityPriceView';
 import { IntelligenceOverviewPanel, FundamentalSignalsPanel } from '@/components/intelligence/IntelligencePanels';
 import { MarketInsights } from '@/components/data/MarketInsights';
+import { BreadcrumbJsonLd, DatasetJsonLd } from '@/components/marketing/StructuredData';
 import { getDataSource } from '@/lib/data';
 import { getCommodityIntelligenceOverview, getCommodityFundamentals } from '@/lib/intelligence/commodity-intelligence';
 
@@ -27,7 +28,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     (await source.getCommodityBySlug(key)) ??
     (await source.getCommodityById(Number(key)));
 
-  if (!commodity) return { title: 'Commodity not found' };
+  // Per-request render (this page reads `searchParams`), so the status stays
+  // 200; the body renders the not-found UI and the robots directive keeps a
+  // miss out of the index.
+  if (!commodity) return { title: 'Commodity not found', robots: { index: false, follow: true } };
 
   return {
     title: `${commodity.name} Prices & Market Intelligence | Hatsi360 Markets`,
@@ -85,8 +89,39 @@ export default async function CommodityPricePage({ params, searchParams }: Param
     getCommodityFundamentals(commodity.id, 10),
   ]);
 
+  const newest = observations.reduce<string | null>(
+    (latest, observation) =>
+      latest === null || observation.collectedAt > latest ? observation.collectedAt : latest,
+    null,
+  );
+  const oldest = observations.reduce<string | null>(
+    (earliest, observation) =>
+      earliest === null || observation.collectedAt < earliest ? observation.collectedAt : earliest,
+    null,
+  );
+
   return (
     <>
+      <BreadcrumbJsonLd
+        items={[
+          { name: 'Home', url: '/' },
+          { name: 'Prices', url: '/prices' },
+          { name: commodity.name },
+        ]}
+      />
+      <DatasetJsonLd
+        name={`${commodity.name} price history`}
+        description={
+          commodity.description ??
+          `Published ${commodity.name} prices with the market, unit, grade and collection time behind each observation.`
+        }
+        url={`/prices/${commodity.slug}`}
+        keywords={[commodity.name, ...(commodity.synonyms ?? []), 'price history', 'Nigeria']}
+        temporalCoverage={
+          oldest && newest ? `${oldest.slice(0, 10)}/${newest.slice(0, 10)}` : undefined
+        }
+      />
+
       <CommodityPriceView
         commodity={commodity}
         observations={observations}

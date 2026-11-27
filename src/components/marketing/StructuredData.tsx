@@ -164,3 +164,75 @@ export function DatasetJsonLd({
     />
   );
 }
+
+/**
+ * A written article — insight posts and reports.
+ *
+ * `datePublished` is only emitted when the record actually carries a date; an
+ * invented publication date is worse than an absent one, because it is the kind
+ * of detail a reader cannot check.
+ */
+export function ArticleJsonLd({
+  headline,
+  description,
+  url,
+  datePublished,
+  author,
+  image,
+  section,
+}: {
+  headline: string;
+  description: string;
+  url: string;
+  datePublished?: string | null;
+  author: string;
+  image?: string;
+  section?: string;
+}) {
+  const siteUrl = getSiteUrl();
+
+  return (
+    <JsonLd
+      data={{
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline,
+        description,
+        url: url.startsWith('http') ? url : `${siteUrl}${url}`,
+        mainEntityOfPage: { '@type': 'WebPage', '@id': `${siteUrl}${url}` },
+        ...(datePublished ? { datePublished } : {}),
+        ...(section ? { articleSection: section } : {}),
+        author: { '@type': 'Person', name: author },
+        publisher: { '@id': `${siteUrl}/#organization` },
+        ...(image ? { image: image.startsWith('http') ? image : `${siteUrl}${image}` } : {}),
+        inLanguage: BRAND.locale,
+        isPartOf: { '@id': `${siteUrl}/#website` },
+      }}
+    />
+  );
+}
+
+/**
+ * A FAQ page.
+ *
+ * Only the questions and answers actually rendered on the page are emitted —
+ * structured data that describes content a visitor cannot see is a
+ * misrepresentation, not an optimisation.
+ */
+export function FAQJsonLd({ items }: { items: { question: string; answer: string }[] }) {
+  if (items.length === 0) return null;
+
+  return (
+    <JsonLd
+      data={{
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: items.map((item) => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: { '@type': 'Answer', text: item.answer },
+        })),
+      }}
+    />
+  );
+}

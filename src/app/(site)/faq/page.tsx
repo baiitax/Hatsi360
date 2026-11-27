@@ -3,6 +3,7 @@ import { BRAND } from '@/lib/brand';
 import Link from 'next/link';
 import { PageHero } from '@/components/ui/PageHero';
 import { getPageImage } from '@/lib/images/registry';
+import { FAQJsonLd } from '@/components/marketing/StructuredData';
 
 export const metadata: Metadata = {
   title: 'Frequently Asked Questions | Hatsi360 Markets',
@@ -100,9 +101,14 @@ const GROUPS = [
   },
 ];
 
+const FAQ_ITEMS = GROUPS.flatMap((group) =>
+  group.faqs.map((faq) => ({ question: faq.q, answer: faq.a })),
+);
+
 export default function FaqPage() {
   return (
     <>
+      <FAQJsonLd items={FAQ_ITEMS} />
       <PageHero
         eyebrow="FAQs"
         title="Your questions, answered"
