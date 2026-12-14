@@ -1,9 +1,10 @@
 /**
  * Hatsi360 — the homepage hero.
  *
- * The opening screen is a photograph of a maize estate at sunrise, with grain
- * silos and a loaded lorry at the yard. It is composed twice, because it has
- * two different jobs:
+ * The opening screen is a photograph of an open grain market at sunrise —
+ * sacks of rice, maize, chillies and groundnuts in the foreground, a loaded
+ * lorry and a covered shed beyond the field. It is composed twice, because it
+ * has two different jobs:
  *
  *  - **On a phone** the photograph is a band at the top, shown whole, and the
  *    words sit beneath it on warm ivory. Nothing is written across the picture.
