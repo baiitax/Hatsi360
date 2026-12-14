@@ -26,6 +26,7 @@ import {
   type InsightItem,
 } from '@/components/homepage/HomepageComponents';
 import { RefinedHero } from '@/components/homepage/RefinedHero';
+import type { HeroLatestObservation } from '@/components/homepage/HeroIntelligencePanel';
 import { WhatsAppAlerts } from '@/components/homepage/WhatsAppAlerts';
 import { EmptyStatePanel } from '@/components/feedback/TerminalFeedback';
 import {
@@ -105,6 +106,13 @@ export default async function MarketsHomePage() {
       <RefinedHero
         coverageLine={summary.coverageLine}
         latestObservedAt={summary.latestObservedAt}
+        stats={{
+          publishedCount: summary.publishedCount,
+          commodityCount: summary.commodityCount,
+          marketCount: summary.marketCount,
+          reportingMarketCount: summary.observedMarketCount,
+        }}
+        latestObservation={summary.heroLatestObservation}
       />
 
       {/* ─── 2. Market Price Ticker ─── */}
@@ -260,6 +268,7 @@ interface HomepageSummary {
   observedMarketCount: number;
   latestObservedAt: string | null;
   coverageLine: string;
+  heroLatestObservation: HeroLatestObservation | null;
   watchRows: MarketWatchRow[];
   movers: MoverRow[];
   tickerItems: TickerItem[];
@@ -480,6 +489,24 @@ async function loadHomepage(): Promise<HomepageSummary> {
     null,
   );
 
+  // The newest published observation, reduced to what the hero panel shows.
+  // Derived from the same watch rows as `latest`, so the two always agree.
+  const heroLatestObservation = watchRows.reduce<HeroLatestObservation | null>(
+    (best, row) =>
+      row.observedAt && (!best || row.observedAt > best.observedAt)
+        ? {
+            commodityName: row.commodityName,
+            marketName: row.marketName,
+            amount: row.amount,
+            currencyCode: row.currencyCode,
+            unitLabel: row.unitLabel,
+            priceTypeLabel: row.priceTypeLabel,
+            observedAt: row.observedAt,
+          }
+        : best,
+    null,
+  );
+
   // ─── Build price tracker data ───
   const priceTrackerCommodities: PriceTrackerCommodity[] = [];
   const categoryKeys: Array<'cash-settled' | 'deliverable' | 'fixed-income' | 'otc'> = [
@@ -631,6 +658,7 @@ async function loadHomepage(): Promise<HomepageSummary> {
     observedMarketCount: new Set(publishedItems.map(o => o.marketId).filter(Boolean)).size,
     latestObservedAt: latest,
     coverageLine,
+    heroLatestObservation,
     watchRows,
     movers,
     tickerItems,

@@ -102,6 +102,10 @@ export function Navbar({
   const [scrolled, setScrolled] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
 
+  // On the homepage the header floats over the hero photograph until the
+  // reader scrolls; everywhere else it stays the solid light bar it is today.
+  const overHero = pathname === '/' && !scrolled;
+
   // Track scroll for background
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 20);
@@ -135,9 +139,11 @@ export function Navbar({
     <>
       <header
         className={`sticky top-0 z-50 transition-all duration-300 ${
-          scrolled
-            ? 'border-b border-[#E3EAE5] bg-white shadow-sm'
-            : 'border-b border-[#E3EAE5] bg-white'
+          overHero
+            ? 'border-b border-transparent bg-transparent'
+            : scrolled
+              ? 'border-b border-[#E3EAE5] bg-white shadow-sm'
+              : 'border-b border-[#E3EAE5] bg-white'
         }`}
       >
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -150,7 +156,11 @@ export function Navbar({
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/brand/hatsi360-lockup-full.png"
+                src={
+                  overHero
+                    ? '/brand/hatsi360-logo-horizontal-light.png'
+                    : '/brand/hatsi360-lockup-full.png'
+                }
                 alt="Hatsi360"
                 width={2075}
                 height={758}
@@ -174,9 +184,13 @@ export function Navbar({
                     <Link
                       href={item.href}
                       className={`inline-flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium transition-colors ${
-                        active
-                          ? 'text-[#103C2D]'
-                          : 'text-[#64736B] hover:text-[#103C2D]'
+                        overHero
+                          ? active
+                            ? 'text-white'
+                            : 'text-white/75 hover:text-white'
+                          : active
+                            ? 'text-[#103C2D]'
+                            : 'text-[#64736B] hover:text-[#103C2D]'
                       }`}
                       aria-expanded={hasItems && activeDropdown === item.id}
                     >
@@ -192,7 +206,11 @@ export function Navbar({
 
                     {/* Active indicator */}
                     {active && (
-                      <span className="absolute bottom-0 left-3 right-3 h-0.5 rounded-full bg-[#1D805A]" />
+                      <span
+                        className={`absolute bottom-0 left-3 right-3 h-0.5 rounded-full ${
+                          overHero ? 'bg-harvest-400' : 'bg-[#1D805A]'
+                        }`}
+                      />
                     )}
 
                     {/* Dropdown */}
@@ -227,7 +245,11 @@ export function Navbar({
                 <Link
                   href="/trade/alerts"
                   aria-label="Notifications"
-                  className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#64736B] transition-colors hover:bg-[#F7F9F7] hover:text-[#103C2D]"
+                  className={`relative inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
+                    overHero
+                      ? 'text-white/80 hover:bg-white/10 hover:text-white'
+                      : 'text-[#64736B] hover:bg-[#F7F9F7] hover:text-[#103C2D]'
+                  }`}
                 >
                   <IconBell className="h-4 w-4" />
                   <span className="absolute -top-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#C7A45A] text-[0.625rem] font-bold text-white">
@@ -251,13 +273,21 @@ export function Navbar({
                 <div className="hidden items-center gap-2 sm:flex">
                   <Link
                     href="/login"
-                    className="rounded-lg px-4 py-2 text-sm font-semibold text-[#103C2D] transition-colors hover:bg-[#F7F9F7]"
+                    className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                      overHero
+                        ? 'text-white hover:bg-white/10'
+                        : 'text-[#103C2D] hover:bg-[#F7F9F7]'
+                    }`}
                   >
                     Sign In
                   </Link>
                   <Link
                     href="/register"
-                    className="rounded-lg bg-[#1D805A] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#103C2D]"
+                    className={`rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors ${
+                      overHero
+                        ? 'bg-harvest-500 text-brand-950 hover:bg-harvest-400'
+                        : 'bg-[#1D805A] hover:bg-[#103C2D]'
+                    }`}
                   >
                     Get Started
                   </Link>
@@ -269,7 +299,11 @@ export function Navbar({
                 type="button"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Open menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-[#17241F] transition-colors hover:bg-[#F7F9F7] lg:hidden"
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors lg:hidden ${
+                  overHero
+                    ? 'text-white hover:bg-white/10'
+                    : 'text-[#17241F] hover:bg-[#F7F9F7]'
+                }`}
               >
                 <IconMenu className="h-5 w-5" />
               </button>

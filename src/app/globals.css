@@ -1326,3 +1326,19 @@
     0%, 100% { transform: translateX(0); }
   }
 }
+
+/* ─── Homepage hero entrance ───
+   A single rise-and-settle used by the hero's staggered copy and panel. It
+   is only ever referenced through Tailwind's `motion-safe:` variant, so a
+   reader under reduced motion never receives the animation at all and the
+   elements render in their final position. */
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
